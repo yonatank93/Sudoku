@@ -459,6 +459,9 @@ function updateButtonStates() {
     if (notesBtn) notesBtn.disabled = locked;
     if (stickyBtn) stickyBtn.disabled = locked;
     if (pauseBtn) pauseBtn.disabled = state.isBusy || state.isSolved || animating;
+    document.querySelectorAll("#symbolPad .pad-btn").forEach(btn => {
+        btn.disabled = locked;
+    });
     updateNotesButton();
     updateStickyButton();
 }
@@ -605,7 +608,8 @@ function renderSymbolPad() {
         String(computePadColumns(state.allowedValues.length))
     );
 
-    const locked = state.isBusy || state.isSolved || state.timerPaused;
+    const animating = state.animTimerId !== null;
+    const locked = state.isBusy || state.isSolved || state.timerPaused || animating;
 
     for (const sym of state.allowedValues) {
         const btn = document.createElement("button");
@@ -780,6 +784,7 @@ function renderBoard() {
                         }
                     }
                 }
+                selectCell(r, c);
                 input.focus();
             });
 
@@ -1439,5 +1444,7 @@ if (typeof module !== "undefined" && module.exports) {
         isSamePeer,
         findConflicts,
         countRemainingSymbols,
+        setBusy,
+        updateButtonStates,
     };
 }

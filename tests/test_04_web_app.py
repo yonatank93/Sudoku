@@ -475,6 +475,17 @@ class TestWebAppFrontendJS(unittest.TestCase):
         assert.strictEqual(app.resolveHighlightSymbol({{row: 0, col: 0}}, b4, false, null), "1");
         assert.strictEqual(app.resolveHighlightSymbol({{row: 0, col: 1}}, b4, false, null), "");
         assert.strictEqual(app.resolveHighlightSymbol(null, b4, false, "4"), "4");
+
+        // Regression test: symbol pad buttons must re-enable after setBusy(true) -> setBusy(false)
+        const fakePadButtons = [{{disabled: false}}, {{disabled: false}}];
+        global.document = {{
+            getElementById: () => null,
+            querySelectorAll: sel => (sel === "#symbolPad .pad-btn" ? fakePadButtons : []),
+        }};
+        app.setBusy(true);
+        assert.deepStrictEqual(fakePadButtons.map(b => b.disabled), [true, true]);
+        app.setBusy(false);
+        assert.deepStrictEqual(fakePadButtons.map(b => b.disabled), [false, false]);
         """
         res = subprocess.run(
             ["node", "-e", script],
