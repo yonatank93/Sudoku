@@ -80,7 +80,7 @@ function formatTime(totalSeconds) {
 
 function computePadColumns(symbolCount) {
     if (symbolCount <= 4) return symbolCount + 1;
-    if (symbolCount <= 8) return 4;
+    if (symbolCount <= 7) return 4;
     if (symbolCount <= 10) return 5;
     return 6;
 }
@@ -226,6 +226,21 @@ function countRemainingSymbols(board, allowedValues) {
     return counts;
 }
 
+const ERASE_SYMBOL = "__ERASE__";
+
+function resolveHighlightSymbol(selected, board, stickyMode, activeSymbol) {
+    if (stickyMode && activeSymbol && activeSymbol !== ERASE_SYMBOL) {
+        return activeSymbol;
+    }
+    if (selected && board[selected.row] && board[selected.row][selected.col]) {
+        return board[selected.row][selected.col];
+    }
+    if (activeSymbol && activeSymbol !== ERASE_SYMBOL) {
+        return activeSymbol;
+    }
+    return "";
+}
+
 const state = {
     sizeKey: "9x9",
     allowedValues: [...BOARD_PRESETS["9x9"].allowedValues],
@@ -243,6 +258,8 @@ const state = {
     selected: null,
     highlightConflicts: true,
     notesMode: false,
+    stickyMode: false,
+    activeSymbol: null,
     elapsedSeconds: 0,
     timerId: null,
     timerPaused: false,
@@ -345,6 +362,14 @@ function updateNotesButton() {
     btn.classList.toggle("btn-active", state.notesMode);
 }
 
+function updateStickyButton() {
+    const btn = document.getElementById("stickyBtn");
+    if (!btn) return;
+    btn.textContent = state.stickyMode ? "Digit-First: ON" : "Digit-First: OFF";
+    btn.setAttribute("aria-pressed", String(state.stickyMode));
+    btn.classList.toggle("btn-active", state.stickyMode);
+}
+
 function snapshotState() {
     return {
         board: cloneGrid(state.board),
@@ -415,6 +440,7 @@ function updateButtonStates() {
     const undoBtn = document.getElementById("undoBtn");
     const redoBtn = document.getElementById("redoBtn");
     const notesBtn = document.getElementById("notesBtn");
+    const stickyBtn = document.getElementById("stickyBtn");
     const pauseBtn = document.getElementById("pauseBtn");
     const stepBtn = document.getElementById("stepBtn");
     const animBtn = document.getElementById("animateBtn");
@@ -431,8 +457,10 @@ function updateButtonStates() {
     if (undoBtn) undoBtn.disabled = locked || state.undoStack.length === 0;
     if (redoBtn) redoBtn.disabled = locked || state.redoStack.length === 0;
     if (notesBtn) notesBtn.disabled = locked;
+    if (stickyBtn) stickyBtn.disabled = locked;
     if (pauseBtn) pauseBtn.disabled = state.isBusy || state.isSolved || animating;
     updateNotesButton();
+    updateStickyButton();
 }
 
 function setBusy(busy) {
@@ -542,7 +570,12 @@ function refreshHighlights() {
         ? findConflicts(state.board, state.blockDim)
         : new Set();
     const sel = state.selected;
-    const selVal = sel ? state.board[sel.row][sel.col] : "";
+    const highlightVal = resolveHighlightSymbol(
+        sel,
+        state.board,
+        state.stickyMode,
+        state.activeSymbol
+    );
 
     document.querySelectorAll("#sudokuBoard .cell").forEach(cell => {
         const r = parseInt(cell.dataset.row, 10);
@@ -551,7 +584,7 @@ function refreshHighlights() {
         const isPeer = Boolean(
             sel && !isSel && isSamePeer(sel.row, sel.col, r, c, state.blockDim)
         );
-        const isSameVal = Boolean(selVal && !isSel && state.board[r][c] === selVal);
+        const isSameVal = Boolean(highlightVal && !isSel && state.board[r][c] === highlightVal);
         const isConflict = conflicts.has(`${r},${c}`);
 
         cell.classList.toggle("selected", isSel);
@@ -572,13 +605,21 @@ function renderSymbolPad() {
         String(computePadColumns(state.allowedValues.length))
     );
 
+    const locked = state.isBusy || state.isSolved || state.timerPaused;
+
     for (const sym of state.allowedValues) {
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "pad-btn";
         const rem = remaining[sym];
         if (rem <= 0) btn.classList.add("completed");
-        btn.disabled = state.isBusy || state.isSolved || state.timerPaused;
+        if (state.activeSymbol === sym) {
+            btn.classList.add("active");
+            btn.setAttribute("aria-pressed", "true");
+        } else {
+            btn.setAttribute("aria-pressed", "false");
+        }
+        btn.disabled = locked;
 
         const symSpan = document.createElement("span");
         symSpan.textContent = sym;
@@ -589,8 +630,19 @@ function renderSymbolPad() {
         btn.appendChild(symSpan);
         btn.appendChild(countSpan);
         btn.addEventListener("click", () => {
-            if (!state.selected) return;
-            setCellValue(state.selected.row, state.selected.col, sym);
+            if (state.stickyMode) {
+                state.activeSymbol = state.activeSymbol === sym ? null : sym;
+                renderSymbolPad();
+                refreshHighlights();
+                return;
+            }
+            if (state.selected) {
+                setCellValue(state.selected.row, state.selected.col, sym);
+            } else {
+                state.activeSymbol = state.activeSymbol === sym ? null : sym;
+                renderSymbolPad();
+                refreshHighlights();
+            }
         });
         padEl.appendChild(btn);
     }
@@ -598,9 +650,21 @@ function renderSymbolPad() {
     const eraseBtn = document.createElement("button");
     eraseBtn.type = "button";
     eraseBtn.className = "pad-btn erase-btn";
+    if (state.stickyMode && state.activeSymbol === ERASE_SYMBOL) {
+        eraseBtn.classList.add("active");
+        eraseBtn.setAttribute("aria-pressed", "true");
+    } else {
+        eraseBtn.setAttribute("aria-pressed", "false");
+    }
     eraseBtn.textContent = "Erase";
-    eraseBtn.disabled = state.isBusy || state.isSolved || state.timerPaused;
+    eraseBtn.disabled = locked;
     eraseBtn.addEventListener("click", () => {
+        if (state.stickyMode) {
+            state.activeSymbol = state.activeSymbol === ERASE_SYMBOL ? null : ERASE_SYMBOL;
+            renderSymbolPad();
+            refreshHighlights();
+            return;
+        }
         if (!state.selected) return;
         setCellValue(state.selected.row, state.selected.col, "");
     });
@@ -692,6 +756,30 @@ function renderBoard() {
             });
 
             cell.addEventListener("click", () => {
+                if (state.stickyMode && !state.isBusy && !state.isSolved && !state.timerPaused) {
+                    if (state.prefilled[r][c] && state.board[r][c] !== "") {
+                        state.activeSymbol = state.board[r][c];
+                        selectCell(r, c);
+                        renderSymbolPad();
+                        return;
+                    }
+                    if (!state.prefilled[r][c]) {
+                        if (state.activeSymbol === ERASE_SYMBOL) {
+                            selectCell(r, c);
+                            setCellValue(r, c, "");
+                            return;
+                        }
+                        if (state.activeSymbol) {
+                            selectCell(r, c);
+                            const nextVal =
+                                !state.notesMode && state.board[r][c] === state.activeSymbol
+                                    ? ""
+                                    : state.activeSymbol;
+                            setCellValue(r, c, nextVal);
+                            return;
+                        }
+                    }
+                }
                 input.focus();
             });
 
@@ -707,6 +795,10 @@ function renderBoard() {
 
 function selectCell(row, col) {
     state.selected = { row, col };
+    if (!state.stickyMode && state.activeSymbol !== null) {
+        state.activeSymbol = null;
+        renderSymbolPad();
+    }
     refreshHighlights();
 }
 
@@ -722,6 +814,7 @@ function applyBoardConfig(sizeKey, allowedValues, blockDim) {
     state.solverFilled = Array.from({ length: n }, () => Array(n).fill(false));
     clearHistory();
     state.selected = null;
+    state.activeSymbol = null;
     state.isSolved = false;
     resetTimer({ autoStart: false });
     clearStatus();
@@ -736,6 +829,8 @@ function loadBoardData(problem, { markPrefilled = true, markSolved = false } = {
     state.prefilled = Array.from({ length: n }, () => Array(n).fill(false));
     state.solverFilled = Array.from({ length: n }, () => Array(n).fill(false));
     clearHistory();
+    state.selected = null;
+    state.activeSymbol = null;
     state.isSolved = markSolved;
 
     for (let r = 0; r < n; r++) {
@@ -912,6 +1007,7 @@ async function handleSolve() {
             }
         }
         state.notes = createEmptyNotes(n);
+        state.activeSymbol = null;
         state.isSolved = true;
         stopTimer();
         renderBoard();
@@ -975,6 +1071,7 @@ async function ensureStepTrace() {
         state.stepTrace = data.steps;
         state.stepIndex = 0;
         if (data.total_steps === 0) {
+            state.activeSymbol = null;
             state.isSolved = true;
             stopTimer();
             renderBoard();
@@ -1021,6 +1118,7 @@ function applyNextStep() {
 
     const total = state.stepTrace.length;
     if (stepData.empty_count === 0) {
+        state.activeSymbol = null;
         state.isSolved = true;
         stopTimer();
         stopAnimation();
@@ -1245,6 +1343,22 @@ if (typeof document !== "undefined") {
             state.notesMode = !state.notesMode;
             updateNotesButton();
         });
+        const stickyBtn = document.getElementById("stickyBtn");
+        if (stickyBtn) {
+            stickyBtn.addEventListener("click", () => {
+                state.stickyMode = !state.stickyMode;
+                if (state.stickyMode) {
+                    const sel = state.selected;
+                    const selVal = sel ? state.board[sel.row][sel.col] : "";
+                    state.activeSymbol = selVal || null;
+                } else {
+                    state.activeSymbol = null;
+                }
+                updateStickyButton();
+                renderSymbolPad();
+                refreshHighlights();
+            });
+        }
         document.getElementById("undoBtn").addEventListener("click", handleUndo);
         document.getElementById("redoBtn").addEventListener("click", handleRedo);
         document.getElementById("pauseBtn").addEventListener("click", togglePause);
@@ -1309,6 +1423,7 @@ if (typeof module !== "undefined" && module.exports) {
     module.exports = {
         BOARD_PRESETS,
         DIFFICULTY_LABELS,
+        ERASE_SYMBOL,
         parseCustomSymbols,
         normalizeCellSymbol,
         createEmptyGrid,
@@ -1318,6 +1433,7 @@ if (typeof module !== "undefined" && module.exports) {
         clearPeerNotes,
         formatTime,
         computePadColumns,
+        resolveHighlightSymbol,
         serializeBoardToText,
         parseBoardFromText,
         isSamePeer,

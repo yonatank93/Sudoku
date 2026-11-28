@@ -497,6 +497,33 @@ input[type="range"] {
     color: var(--danger);
 }
 
+.pad-btn.active {
+    background: var(--primary);
+    color: #ffffff;
+    border-color: var(--primary);
+    opacity: 1;
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 30%, transparent);
+}
+
+.pad-btn.active .pad-count {
+    color: rgba(255, 255, 255, 0.85);
+}
+
+.pad-btn.active:hover:not(:disabled) {
+    background: var(--primary-hover);
+}
+
+.pad-btn.erase-btn.active {
+    background: var(--danger);
+    color: #ffffff;
+    border-color: var(--danger);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--danger) 30%, transparent);
+}
+
+.pad-btn.erase-btn.active:hover:not(:disabled) {
+    background: var(--danger-hover);
+}
+
 .status-message {
     min-height: 1.5em;
     margin: 0;
