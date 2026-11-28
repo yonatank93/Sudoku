@@ -250,6 +250,19 @@ const state = {
     isBusy: false,
 };
 
+function isMobileViewport() {
+    return typeof window !== "undefined" && window.innerWidth <= 600;
+}
+
+function setMobileControlsCollapsed(collapsed) {
+    const panel = document.getElementById("controlsPanel");
+    const btn = document.getElementById("controlsToggleBtn");
+    if (!panel || !btn) return;
+    panel.classList.toggle("mobile-collapsed", collapsed);
+    btn.setAttribute("aria-expanded", String(!collapsed));
+    btn.textContent = collapsed ? "Puzzle ▾" : "Puzzle ▴";
+}
+
 function setStatus(message, kind = "") {
     const el = document.getElementById("solutionMessage");
     if (!el) return;
@@ -866,6 +879,9 @@ async function handleGenerate() {
         state.allowedValues = data.allowed_values.map(String);
         state.blockDim = data.block_dim;
         loadBoardData(data.problem, { markPrefilled: true, markSolved: false });
+        if (isMobileViewport()) {
+            setMobileControlsCollapsed(true);
+        }
         clearStatus();
     } catch (error) {
         setStatus(error.message, "error");
@@ -1053,6 +1069,12 @@ function handleLoadPastedPuzzle() {
     try {
         const parsed = parseBoardFromText(textarea.value, state.allowedValues);
         loadBoardData(parsed, { markPrefilled: true, markSolved: false });
+        if (isMobileViewport()) {
+            setMobileControlsCollapsed(true);
+        }
+
+        const ioPanel = document.getElementById("ioPanel");
+        if (ioPanel) ioPanel.classList.add("hidden");
         setStatus("Puzzle loaded.", "success");
     } catch (error) {
         setStatus(error.message, "error");
@@ -1250,6 +1272,15 @@ if (typeof document !== "undefined") {
         document.getElementById("resetAll").addEventListener("click", handleResetAll);
         document.getElementById("stepBtn").addEventListener("click", handleStep);
         document.getElementById("animateBtn").addEventListener("click", handleToggleAnimate);
+
+        const controlsToggleBtn = document.getElementById("controlsToggleBtn");
+        if (controlsToggleBtn) {
+            controlsToggleBtn.addEventListener("click", () => {
+                const panel = document.getElementById("controlsPanel");
+                const isCollapsed = panel.classList.contains("mobile-collapsed");
+                setMobileControlsCollapsed(!isCollapsed);
+            });
+        }
 
         const ioPanel = document.getElementById("ioPanel");
         document.getElementById("ioToggleBtn").addEventListener("click", () => {

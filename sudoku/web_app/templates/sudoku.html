@@ -22,6 +22,10 @@
                 <p class="subtitle">Play, explore custom dimensions, or watch the solver work.</p>
             </div>
             <div class="header-actions">
+                <button type="button" id="controlsToggleBtn" class="btn btn-ghost mobile-only"
+                        aria-expanded="true" aria-controls="controlsPanel">
+                    Puzzle ▴
+                </button>
                 <button type="button" id="ioToggleBtn" class="btn btn-ghost">
                     Import / Export
                 </button>
@@ -43,7 +47,7 @@
             </div>
         </section>
 
-        <section class="panel controls-panel" aria-label="Puzzle controls">
+        <section id="controlsPanel" class="panel controls-panel" aria-label="Puzzle controls">
             <div class="control-row">
                 <div class="control-group">
                     <label for="boardSize">Board Size</label>

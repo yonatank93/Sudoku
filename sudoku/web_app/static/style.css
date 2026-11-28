@@ -195,6 +195,10 @@ input[type="range"] {
     display: none !important;
 }
 
+.mobile-only {
+    display: none;
+}
+
 .board-stage {
     display: flex;
     flex-direction: column;
@@ -648,6 +652,15 @@ input[type="range"] {
     .header-actions .btn {
         padding: 6px 10px;
         font-size: 0.8rem;
+    }
+
+    .mobile-only {
+        display: inline-flex;
+        align-items: center;
+    }
+
+    .controls-panel.mobile-collapsed {
+        display: none;
     }
 
     .panel {
