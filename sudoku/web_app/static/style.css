@@ -481,6 +481,11 @@ input[type="range"] {
     transform: translateY(1px);
 }
 
+.pad-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
 .pad-btn .pad-count {
     font-size: 0.66rem;
     font-weight: 500;
