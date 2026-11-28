@@ -84,7 +84,7 @@ body {
 .app-shell {
     max-width: 780px;
     margin: 0 auto;
-    padding: 24px 16px 40px;
+    padding: 24px 16px calc(40px + env(safe-area-inset-bottom, 0px));
 }
 
 .app-header {
@@ -195,6 +195,10 @@ input[type="range"] {
     display: none !important;
 }
 
+.mobile-only {
+    display: none;
+}
+
 .board-stage {
     display: flex;
     flex-direction: column;
@@ -207,6 +211,7 @@ input[type="range"] {
     display: flex;
     justify-content: center;
     overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
     padding: 4px;
 }
 
@@ -239,6 +244,8 @@ input[type="range"] {
     justify-content: center;
     cursor: pointer;
     user-select: none;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
     transition: background-color 0.12s ease;
 }
 
@@ -273,6 +280,8 @@ input[type="range"] {
     margin: 0;
     caret-color: transparent;
     cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
 }
 
 .cell.prefilled {
@@ -426,6 +435,8 @@ input[type="range"] {
     color: var(--text);
     cursor: pointer;
     user-select: none;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
 }
 
 .toggle-chip input {
@@ -457,6 +468,8 @@ input[type="range"] {
     font-weight: 700;
     font-size: 1rem;
     line-height: 1.1;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
     transition: background-color 0.12s ease, opacity 0.15s ease, transform 0.05s ease;
 }
 
@@ -482,6 +495,33 @@ input[type="range"] {
     min-width: 56px;
     font-size: 0.84rem;
     color: var(--danger);
+}
+
+.pad-btn.active {
+    background: var(--primary);
+    color: #ffffff;
+    border-color: var(--primary);
+    opacity: 1;
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 30%, transparent);
+}
+
+.pad-btn.active .pad-count {
+    color: rgba(255, 255, 255, 0.85);
+}
+
+.pad-btn.active:hover:not(:disabled) {
+    background: var(--primary-hover);
+}
+
+.pad-btn.erase-btn.active {
+    background: var(--danger);
+    color: #ffffff;
+    border-color: var(--danger);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--danger) 30%, transparent);
+}
+
+.pad-btn.erase-btn.active:hover:not(:disabled) {
+    background: var(--danger-hover);
 }
 
 .status-message {
@@ -557,6 +597,8 @@ input[type="range"] {
     font-size: 0.92rem;
     font-weight: 600;
     cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
     transition: background-color 0.15s ease, opacity 0.15s ease, transform 0.05s ease;
 }
 
@@ -617,12 +659,99 @@ input[type="range"] {
 }
 
 @media (max-width: 600px) {
+    .app-shell {
+        padding: 12px 10px calc(24px + env(safe-area-inset-bottom, 0px));
+    }
+
+    .app-header {
+        margin-bottom: 10px;
+        gap: 8px;
+    }
+
+    .brand h1 {
+        font-size: 1.4rem;
+    }
+
+    .subtitle {
+        display: none;
+    }
+
+    .header-actions .btn {
+        padding: 6px 10px;
+        font-size: 0.8rem;
+    }
+
+    .mobile-only {
+        display: inline-flex;
+        align-items: center;
+    }
+
+    .controls-panel.mobile-collapsed {
+        display: none;
+    }
+
+    .panel {
+        padding: 12px;
+        margin-bottom: 10px;
+    }
+
+    .board-stage {
+        gap: 10px;
+    }
+
+    .board-container {
+        justify-content: safe center;
+        padding: 2px;
+    }
+
     .sudoku-board {
-        --cell-size: 38px;
+        --cell-size: clamp(28px, calc((100vw - 28px) / var(--grid-size)), 48px);
     }
 
     .sudoku-board.size-16 {
-        --cell-size: 24px;
+        --cell-size: clamp(28px, calc((100vw - 28px) / var(--grid-size)), 34px);
+    }
+
+    .board-toolbar {
+        justify-content: center;
+        gap: 6px;
+    }
+
+    .symbol-pad {
+        display: grid;
+        grid-template-columns: repeat(var(--pad-cols, 5), minmax(0, 1fr));
+        width: 100%;
+        max-width: 100%;
+        gap: 6px;
+    }
+
+    .pad-btn {
+        min-width: 0;
+        width: 100%;
+        min-height: 46px;
+        padding: 4px;
+    }
+
+    .pad-btn.erase-btn {
+        min-width: 0;
+    }
+
+    .action-bar {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        width: 100%;
+        gap: 6px;
+    }
+
+    .action-bar .btn {
+        padding: 8px 6px;
+        font-size: 0.82rem;
+    }
+
+    .solver-bar {
+        width: 100%;
+        padding: 8px;
+        gap: 6px;
     }
 
     .generate-group {

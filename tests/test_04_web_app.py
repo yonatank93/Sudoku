@@ -364,6 +364,10 @@ class TestWebAppTemplate(unittest.TestCase):
         self.assertIn('id="stepBtn"', rendered)
         self.assertIn('id="animateBtn"', rendered)
         self.assertIn('id="ioPanel"', rendered)
+        self.assertIn("viewport-fit=cover", rendered)
+        self.assertIn('id="controlsToggleBtn"', rendered)
+        self.assertIn('id="controlsPanel"', rendered)
+        self.assertIn('id="stickyBtn"', rendered)
         self.assertIn('"is_solved": false', rendered)
 
     def test_template_error_post_embeds_board_and_error(self):
@@ -455,6 +459,22 @@ class TestWebAppFrontendJS(unittest.TestCase):
 
         assert.throws(() => app.parseBoardFromText("1234\\n1234", ["1","2","3","4"]));
         assert.throws(() => app.parseBoardFromText("123x\\n3412\\n2143\\n4321", ["1","2","3","4"]));
+
+        // Mobile symbol pad columns
+        assert.strictEqual(app.computePadColumns(4), 5);
+        assert.strictEqual(app.computePadColumns(6), 4);
+        assert.strictEqual(app.computePadColumns(8), 5);
+        assert.strictEqual(app.computePadColumns(9), 5);
+        assert.strictEqual(app.computePadColumns(16), 6);
+
+        // Digit-First / sticky symbol highlight resolution
+        assert.strictEqual(app.resolveHighlightSymbol(null, b4, true, "3"), "3");
+        assert.strictEqual(app.resolveHighlightSymbol({{row: 0, col: 0}}, b4, true, "3"), "3");
+        assert.strictEqual(app.resolveHighlightSymbol({{row: 0, col: 0}}, b4, true, app.ERASE_SYMBOL), "1");
+        assert.strictEqual(app.resolveHighlightSymbol({{row: 0, col: 1}}, b4, true, app.ERASE_SYMBOL), "");
+        assert.strictEqual(app.resolveHighlightSymbol({{row: 0, col: 0}}, b4, false, null), "1");
+        assert.strictEqual(app.resolveHighlightSymbol({{row: 0, col: 1}}, b4, false, null), "");
+        assert.strictEqual(app.resolveHighlightSymbol(null, b4, false, "4"), "4");
         """
         res = subprocess.run(
             ["node", "-e", script],

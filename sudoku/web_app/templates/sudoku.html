@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Sudoku</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
@@ -22,6 +22,10 @@
                 <p class="subtitle">Play, explore custom dimensions, or watch the solver work.</p>
             </div>
             <div class="header-actions">
+                <button type="button" id="controlsToggleBtn" class="btn btn-ghost mobile-only"
+                        aria-expanded="true" aria-controls="controlsPanel">
+                    Puzzle ▴
+                </button>
                 <button type="button" id="ioToggleBtn" class="btn btn-ghost">
                     Import / Export
                 </button>
@@ -43,7 +47,7 @@
             </div>
         </section>
 
-        <section class="panel controls-panel" aria-label="Puzzle controls">
+        <section id="controlsPanel" class="panel controls-panel" aria-label="Puzzle controls">
             <div class="control-row">
                 <div class="control-group">
                     <label for="boardSize">Board Size</label>
@@ -101,6 +105,10 @@
                 <div class="toolbar-group">
                     <button type="button" id="notesBtn" class="btn btn-sm btn-ghost" aria-pressed="false">
                         Notes: OFF
+                    </button>
+                    <button type="button" id="stickyBtn" class="btn btn-sm btn-ghost" aria-pressed="false"
+                            title="Digit-First mode: pick a symbol on the pad, then tap cells to place it">
+                        Digit-First: OFF
                     </button>
                     <button type="button" id="undoBtn" class="btn btn-sm btn-ghost" title="Undo (Ctrl+Z)" disabled>
                         Undo
