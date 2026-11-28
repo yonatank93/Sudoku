@@ -78,6 +78,21 @@ function formatTime(totalSeconds) {
     return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
 }
 
+function computePadColumns(symbolCount) {
+    if (symbolCount <= 4) return symbolCount + 1;
+    if (symbolCount <= 8) return 4;
+    if (symbolCount <= 10) return 5;
+    return 6;
+}
+
+function isCoarsePointer() {
+    return (
+        typeof window !== "undefined" &&
+        typeof window.matchMedia === "function" &&
+        window.matchMedia("(pointer: coarse)").matches
+    );
+}
+
 function serializeBoardToText(board, allowedValues) {
     const emptyChar = allowedValues.includes("0") ? "_" : "0";
     const multiChar = allowedValues.some(v => v.length > 1);
@@ -539,6 +554,10 @@ function renderSymbolPad() {
 
     const remaining = countRemainingSymbols(state.board, state.allowedValues);
     padEl.innerHTML = "";
+    padEl.style.setProperty(
+        "--pad-cols",
+        String(computePadColumns(state.allowedValues.length))
+    );
 
     for (const sym of state.allowedValues) {
         const btn = document.createElement("button");
@@ -612,6 +631,8 @@ function renderBoard() {
             input.autocomplete = "off";
             input.value = state.board[r][c];
             input.readOnly = state.prefilled[r][c] || state.isSolved;
+            input.inputMode = isCoarsePointer() ? "none" : "text";
+            input.setAttribute("inputmode", isCoarsePointer() ? "none" : "text");
             input.setAttribute("aria-label", `Row ${r + 1} Column ${c + 1}`);
 
             input.addEventListener("focus", () => {
@@ -1265,6 +1286,7 @@ if (typeof module !== "undefined" && module.exports) {
         cloneNotes,
         clearPeerNotes,
         formatTime,
+        computePadColumns,
         serializeBoardToText,
         parseBoardFromText,
         isSamePeer,
