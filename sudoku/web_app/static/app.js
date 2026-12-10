@@ -226,6 +226,26 @@ function countRemainingSymbols(board, allowedValues) {
     return counts;
 }
 
+function isBoardEmpty(board) {
+    return (
+        Array.isArray(board) &&
+        board.every(row => Array.isArray(row) && row.every(val => val === ""))
+    );
+}
+
+function isBoardCompleteAndValid(board, allowedValues, blockDim) {
+    const n = allowedValues.length;
+    if (!Array.isArray(board) || board.length !== n) return false;
+    const allowedSet = new Set(allowedValues);
+    for (let r = 0; r < n; r++) {
+        if (!Array.isArray(board[r]) || board[r].length !== n) return false;
+        for (let c = 0; c < n; c++) {
+            if (!allowedSet.has(board[r][c])) return false;
+        }
+    }
+    return findConflicts(board, blockDim).size === 0;
+}
+
 const ERASE_SYMBOL = "__ERASE__";
 
 function resolveHighlightSymbol(selected, board, stickyMode, activeSymbol) {
@@ -267,8 +287,66 @@ const state = {
     isBusy: false,
 };
 
+const memoryStorage = new Map();
+
+function safeStorageGet(key) {
+    try {
+        if (typeof localStorage !== "undefined" && localStorage) {
+            const val = localStorage.getItem(key);
+            if (val !== null) return val;
+        }
+    } catch (_) {
+        // Cross-origin iframe / strict privacy mode fallback
+    }
+    return memoryStorage.has(key) ? memoryStorage.get(key) : null;
+}
+
+function safeStorageSet(key, value) {
+    const str = String(value);
+    memoryStorage.set(key, str);
+    try {
+        if (typeof localStorage !== "undefined" && localStorage) {
+            localStorage.setItem(key, str);
+        }
+    } catch (_) {
+        // Fallback retained in memoryStorage
+    }
+}
+
+function safeStorageRemove(key) {
+    memoryStorage.delete(key);
+    try {
+        if (typeof localStorage !== "undefined" && localStorage) {
+            localStorage.removeItem(key);
+        }
+    } catch (_) {
+        // Ignore storage errors in sandboxed iframes
+    }
+}
+
 function isMobileViewport() {
     return typeof window !== "undefined" && window.innerWidth <= 600;
+}
+
+function isEmbedded() {
+    if (
+        typeof document !== "undefined" &&
+        document.body &&
+        document.body.dataset.embed === "itch"
+    ) {
+        return true;
+    }
+    if (typeof window === "undefined") return false;
+    try {
+        return window.self !== window.top;
+    } catch (_) {
+        // Cross-origin parent blocks window.top access -> running inside an iframe
+        return true;
+    }
+}
+
+function shouldAutoCollapseControls() {
+    return isMobileViewport() || isEmbedded();
 }
 
 function setMobileControlsCollapsed(collapsed) {
@@ -299,7 +377,7 @@ function updateDifficultyLabel() {
     if (!slider || !label) return;
     const val = parseInt(slider.value, 10);
     label.textContent = DIFFICULTY_LABELS[val] || String(val);
-    localStorage.setItem("difficulty", String(val));
+    safeStorageSet("difficulty", String(val));
 }
 
 function updateTimerDisplay() {
@@ -552,6 +630,22 @@ function setCellValue(row, col, rawVal, { forceValue = false } = {}) {
 
     startTimer();
     clearStatus();
+
+    if (
+        norm !== "" &&
+        isBoardCompleteAndValid(state.board, state.allowedValues, state.blockDim)
+    ) {
+        state.activeSymbol = null;
+        state.isSolved = true;
+        stopTimer();
+        renderBoard();
+        setStatus(
+            `Congratulations! Solved in ${formatTime(state.elapsedSeconds)}!`,
+            "success"
+        );
+        return;
+    }
+
     renderBoard();
     focusCell(row, col);
 }
@@ -912,13 +1006,20 @@ async function initPyodideBackend() {
         (document.body && document.body.dataset.pkgUrl) || "./sudoku_pkg.zip";
     setBusy(true);
     setStatus("Loading Python Sudoku engine (first visit may take a few seconds)…");
+    let shouldAutoGenerate = false;
     try {
         await sendWorkerMessage({ type: "init", pkgUrl });
-        setStatus("Python engine ready! Click Generate Puzzle or enter a board.", "success");
+        shouldAutoGenerate = isBoardEmpty(state.board) && !state.isSolved;
+        if (!shouldAutoGenerate) {
+            setStatus("Python engine ready!", "success");
+        }
     } catch (error) {
         setStatus(`Failed to load Python engine: ${error.message}`, "error");
     } finally {
         setBusy(false);
+    }
+    if (shouldAutoGenerate) {
+        await handleGenerate();
     }
 }
 
@@ -979,7 +1080,7 @@ async function handleGenerate() {
         state.allowedValues = data.allowed_values.map(String);
         state.blockDim = data.block_dim;
         loadBoardData(data.problem, { markPrefilled: true, markSolved: false });
-        if (isMobileViewport()) {
+        if (shouldAutoCollapseControls()) {
             setMobileControlsCollapsed(true);
         }
         clearStatus();
@@ -1032,7 +1133,10 @@ async function handleCheckSolution() {
     try {
         const data = await apiRequest("check_solution", getPayload());
         if (data.solved) {
+            state.activeSymbol = null;
+            state.isSolved = true;
             stopTimer();
+            renderBoard();
             setStatus(
                 `Congratulations! Solved in ${formatTime(state.elapsedSeconds)}!`,
                 "success"
@@ -1172,7 +1276,7 @@ function handleLoadPastedPuzzle() {
     try {
         const parsed = parseBoardFromText(textarea.value, state.allowedValues);
         loadBoardData(parsed, { markPrefilled: true, markSolved: false });
-        if (isMobileViewport()) {
+        if (shouldAutoCollapseControls()) {
             setMobileControlsCollapsed(true);
         }
 
@@ -1211,11 +1315,11 @@ function applyTheme(theme) {
     if (toggleBtn) {
         toggleBtn.textContent = isDark ? "Light Mode" : "Dark Mode";
     }
-    localStorage.setItem("sudokuTheme", isDark ? "dark" : "light");
+    safeStorageSet("sudokuTheme", isDark ? "dark" : "light");
 }
 
 function initTheme() {
-    const saved = localStorage.getItem("sudokuTheme");
+    const saved = safeStorageGet("sudokuTheme");
     const prefersDark =
         window.matchMedia &&
         window.matchMedia("(prefers-color-scheme: dark)").matches;
@@ -1268,11 +1372,14 @@ function hydrateInitialServerState() {
 
 if (typeof document !== "undefined") {
     document.addEventListener("DOMContentLoaded", () => {
-        localStorage.removeItem("buttonsDisabled");
+        if (isEmbedded() && document.body) {
+            document.body.classList.add("embedded-mode");
+        }
+        safeStorageRemove("buttonsDisabled");
         initTheme();
 
         const difficultySlider = document.getElementById("difficulty");
-        const savedDifficulty = localStorage.getItem("difficulty");
+        const savedDifficulty = safeStorageGet("difficulty");
         if (savedDifficulty && difficultySlider) {
             difficultySlider.value = savedDifficulty;
         }
@@ -1333,14 +1440,14 @@ if (typeof document !== "undefined") {
         });
 
         const conflictToggle = document.getElementById("conflictToggle");
-        const savedConflict = localStorage.getItem("sudokuConflicts");
+        const savedConflict = safeStorageGet("sudokuConflicts");
         if (savedConflict !== null) {
             state.highlightConflicts = savedConflict === "true";
             conflictToggle.checked = state.highlightConflicts;
         }
         conflictToggle.addEventListener("change", () => {
             state.highlightConflicts = conflictToggle.checked;
-            localStorage.setItem("sudokuConflicts", String(state.highlightConflicts));
+            safeStorageSet("sudokuConflicts", String(state.highlightConflicts));
             refreshHighlights();
         });
 
@@ -1444,6 +1551,11 @@ if (typeof module !== "undefined" && module.exports) {
         isSamePeer,
         findConflicts,
         countRemainingSymbols,
+        isBoardEmpty,
+        isBoardCompleteAndValid,
+        safeStorageGet,
+        safeStorageSet,
+        safeStorageRemove,
         setBusy,
         updateButtonStates,
     };

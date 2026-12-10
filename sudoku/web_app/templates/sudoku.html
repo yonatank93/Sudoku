@@ -7,7 +7,7 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 
-<body data-initial-solved="{{ 'true' if is_solved else 'false' }}" data-mode="{{ app_mode|default('flask') }}">
+<body data-initial-solved="{{ 'true' if is_solved else 'false' }}" data-mode="{{ app_mode|default('flask') }}"{% if embed_mode %} data-embed="{{ embed_mode }}"{% endif %}>
     <script id="initialState" type="application/json">{{ {
         "solution": solution,
         "original_puzzle": original_puzzle,

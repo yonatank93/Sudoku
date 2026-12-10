@@ -663,6 +663,63 @@ input[type="range"] {
     background: var(--danger-hover);
 }
 
+/* Compact layout when embedded inside an iframe (e.g. itch.io HTML5 player) */
+body.embedded-mode .app-shell {
+    padding: 10px 12px calc(16px + env(safe-area-inset-bottom, 0px));
+}
+
+body.embedded-mode .app-header {
+    margin-bottom: 8px;
+    gap: 8px;
+}
+
+body.embedded-mode .brand h1 {
+    font-size: 1.35rem;
+}
+
+body.embedded-mode .subtitle {
+    display: none;
+}
+
+body.embedded-mode .header-actions .btn {
+    padding: 6px 10px;
+    font-size: 0.82rem;
+}
+
+body.embedded-mode .mobile-only {
+    display: inline-flex;
+    align-items: center;
+}
+
+body.embedded-mode .controls-panel.mobile-collapsed {
+    display: none;
+}
+
+body.embedded-mode .panel {
+    padding: 10px 12px;
+    margin-bottom: 8px;
+}
+
+body.embedded-mode .board-stage {
+    gap: 8px;
+}
+
+body.embedded-mode .sudoku-board {
+    --cell-size: clamp(
+        28px,
+        min(calc((100vw - 40px) / var(--grid-size)), calc((100vh - 280px) / var(--grid-size))),
+        48px
+    );
+}
+
+body.embedded-mode .sudoku-board.size-16 {
+    --cell-size: clamp(
+        24px,
+        min(calc((100vw - 40px) / var(--grid-size)), calc((100vh - 280px) / var(--grid-size))),
+        34px
+    );
+}
+
 @media (max-width: 600px) {
     .app-shell {
         padding: 12px 10px calc(24px + env(safe-area-inset-bottom, 0px));

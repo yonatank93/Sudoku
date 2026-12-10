@@ -76,8 +76,9 @@ __pypackages__/
 # Environments
 env/
 
-# mkdocs documentation
+# mkdocs documentation / static site builds
 /site
+/sudoku-itch.zip
 
 # mypy
 .mypy_cache/

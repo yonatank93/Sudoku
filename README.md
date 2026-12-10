@@ -124,6 +124,19 @@ $ python3 -m http.server -d site 8000
 
 Then open `http://127.0.0.1:8000/` in your browser.
 
+#### itch.io (HTML5 Browser Game)
+
+The same static Pyodide build can be packaged as a `.zip` with `index.html` at the archive root for uploading to [itch.io](https://itch.io/):
+
+```bash
+$ python3 scripts/build_gh_pages.py --out-dir site --zip sudoku-itch.zip --embed itch
+```
+
+Recommended itch.io project settings:
+* **Kind of project:** `HTML`
+* **Upload:** `sudoku-itch.zip` with **"This file will be played in the browser"** checked
+* **Embed options:** Viewport around `900 × 780` (or **Click to launch in fullscreen**), **Fullscreen button** enabled, **Mobile friendly** enabled, **Click to run** enabled, and **SharedArrayBuffer support** left unchecked.
+
 
 ## Tests
 
