@@ -486,6 +486,36 @@ class TestWebAppFrontendJS(unittest.TestCase):
         assert.deepStrictEqual(fakePadButtons.map(b => b.disabled), [true, true]);
         app.setBusy(false);
         assert.deepStrictEqual(fakePadButtons.map(b => b.disabled), [false, false]);
+
+        // Auto-generate & auto-win pure helpers
+        assert.strictEqual(app.isBoardEmpty(app.createEmptyGrid(4)), true);
+        assert.strictEqual(app.isBoardEmpty(b4), false);
+        const solved4 = [
+            ["1","2","3","4"],
+            ["3","4","1","2"],
+            ["2","1","4","3"],
+            ["4","3","2","1"],
+        ];
+        assert.strictEqual(app.isBoardCompleteAndValid(solved4, ["1","2","3","4"], [2, 2]), true);
+        assert.strictEqual(app.isBoardCompleteAndValid(b4, ["1","2","3","4"], [2, 2]), false);
+        const badSolved4 = [
+            ["1","1","3","4"],
+            ["3","4","1","2"],
+            ["2","1","4","3"],
+            ["4","3","2","1"],
+        ];
+        assert.strictEqual(app.isBoardCompleteAndValid(badSolved4, ["1","2","3","4"], [2, 2]), false);
+
+        // Safe storage helpers must survive SecurityError in cross-origin iframes (itch.io)
+        global.localStorage = {{
+            getItem: () => {{ throw new Error("SecurityError"); }},
+            setItem: () => {{ throw new Error("SecurityError"); }},
+            removeItem: () => {{ throw new Error("SecurityError"); }},
+        }};
+        app.safeStorageSet("sudokuTheme", "dark");
+        assert.strictEqual(app.safeStorageGet("sudokuTheme"), "dark");
+        app.safeStorageRemove("sudokuTheme");
+        assert.strictEqual(app.safeStorageGet("sudokuTheme"), null);
         """
         res = subprocess.run(
             ["node", "-e", script],
@@ -524,6 +554,7 @@ class TestGitHubPagesBuild(unittest.TestCase):
 
             html = (out_dir / "index.html").read_text(encoding="utf-8")
             self.assertIn('data-mode="pyodide"', html)
+            self.assertNotIn('data-embed="itch"', html)
             self.assertIn('href="./style.css"', html)
             self.assertIn('src="./app.js"', html)
 
@@ -554,6 +585,36 @@ class TestGitHubPagesBuild(unittest.TestCase):
                 check=False,
             )
             self.assertEqual(res.returncode, 0, res.stderr)
+
+    def test_build_itch_zip_bundle(self):
+        script_path = (
+            Path(__file__).resolve().parent.parent / "scripts" / "build_gh_pages.py"
+        )
+        spec = importlib.util.spec_from_file_location("build_gh_pages", script_path)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            out_dir = Path(tmpdir) / "site"
+            itch_zip = Path(tmpdir) / "sudoku-itch.zip"
+            mod.build_site(out_dir, zip_path=itch_zip, embed_mode="itch")
+
+            self.assertTrue(itch_zip.is_file())
+            with zipfile.ZipFile(itch_zip, "r") as zf:
+                names = set(zf.namelist())
+                self.assertEqual(
+                    names,
+                    {
+                        "index.html",
+                        "style.css",
+                        "app.js",
+                        "pyodide_worker.js",
+                        "sudoku_pkg.zip",
+                    },
+                )
+                index_html = zf.read("index.html").decode("utf-8")
+                self.assertIn('data-mode="pyodide"', index_html)
+                self.assertIn('data-embed="itch"', index_html)
 
 
 @unittest.skipUnless(HAS_FLASK, "flask is not installed")
