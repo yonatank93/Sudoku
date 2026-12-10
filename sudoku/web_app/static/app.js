@@ -226,6 +226,26 @@ function countRemainingSymbols(board, allowedValues) {
     return counts;
 }
 
+function isBoardEmpty(board) {
+    return (
+        Array.isArray(board) &&
+        board.every(row => Array.isArray(row) && row.every(val => val === ""))
+    );
+}
+
+function isBoardCompleteAndValid(board, allowedValues, blockDim) {
+    const n = allowedValues.length;
+    if (!Array.isArray(board) || board.length !== n) return false;
+    const allowedSet = new Set(allowedValues);
+    for (let r = 0; r < n; r++) {
+        if (!Array.isArray(board[r]) || board[r].length !== n) return false;
+        for (let c = 0; c < n; c++) {
+            if (!allowedSet.has(board[r][c])) return false;
+        }
+    }
+    return findConflicts(board, blockDim).size === 0;
+}
+
 const ERASE_SYMBOL = "__ERASE__";
 
 function resolveHighlightSymbol(selected, board, stickyMode, activeSymbol) {
@@ -610,6 +630,22 @@ function setCellValue(row, col, rawVal, { forceValue = false } = {}) {
 
     startTimer();
     clearStatus();
+
+    if (
+        norm !== "" &&
+        isBoardCompleteAndValid(state.board, state.allowedValues, state.blockDim)
+    ) {
+        state.activeSymbol = null;
+        state.isSolved = true;
+        stopTimer();
+        renderBoard();
+        setStatus(
+            `Congratulations! Solved in ${formatTime(state.elapsedSeconds)}!`,
+            "success"
+        );
+        return;
+    }
+
     renderBoard();
     focusCell(row, col);
 }
@@ -970,13 +1006,20 @@ async function initPyodideBackend() {
         (document.body && document.body.dataset.pkgUrl) || "./sudoku_pkg.zip";
     setBusy(true);
     setStatus("Loading Python Sudoku engine (first visit may take a few seconds)…");
+    let shouldAutoGenerate = false;
     try {
         await sendWorkerMessage({ type: "init", pkgUrl });
-        setStatus("Python engine ready! Click Generate Puzzle or enter a board.", "success");
+        shouldAutoGenerate = isBoardEmpty(state.board) && !state.isSolved;
+        if (!shouldAutoGenerate) {
+            setStatus("Python engine ready!", "success");
+        }
     } catch (error) {
         setStatus(`Failed to load Python engine: ${error.message}`, "error");
     } finally {
         setBusy(false);
+    }
+    if (shouldAutoGenerate) {
+        await handleGenerate();
     }
 }
 
@@ -1090,7 +1133,10 @@ async function handleCheckSolution() {
     try {
         const data = await apiRequest("check_solution", getPayload());
         if (data.solved) {
+            state.activeSymbol = null;
+            state.isSolved = true;
             stopTimer();
+            renderBoard();
             setStatus(
                 `Congratulations! Solved in ${formatTime(state.elapsedSeconds)}!`,
                 "success"
@@ -1505,6 +1551,8 @@ if (typeof module !== "undefined" && module.exports) {
         isSamePeer,
         findConflicts,
         countRemainingSymbols,
+        isBoardEmpty,
+        isBoardCompleteAndValid,
         safeStorageGet,
         safeStorageSet,
         safeStorageRemove,
